@@ -1,0 +1,79 @@
+// 邀请码验证页面整体样式
+.verify-page-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f5f7fa;
+  padding: 20px;
+
+  // 卡片容器
+  .verify-card {
+    width: 100%;
+    max-width: 500px;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
+    border: none !important;
+    transition: box-shadow 0.3s ease !important;
+
+    &:hover {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
+    }
+
+    // 标题样式
+    .page-title {
+      text-align: center;
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      font-weight: 600;
+      color: #165DFF; // 主色，可自行修改
+    }
+
+    // 副标题样式
+    .page-subtitle {
+      text-align: center;
+      margin: 0 0 32px 0;
+      color: #666;
+      font-size: 14px;
+    }
+
+    // 表单项样式
+    .verify-form-item {
+      margin-bottom: 20px !important;
+
+      .ant-input {
+        height: 50px;
+        border-radius: 10px !important;
+        border: 1px solid #e8e8e8 !important;
+
+        &:focus {
+          border-color: #165DFF !important;
+          box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.1) !important;
+        }
+      }
+
+      .ant-form-item-label {
+        font-weight: 500 !important;
+        color: #333 !important;
+      }
+    }
+
+    // 验证按钮样式
+    .verify-button {
+      height: 52px !important;
+      border-radius: 10px !important;
+      font-size: 16px !important;
+      font-weight: 500 !important;
+      background: linear-gradient(135deg, #165DFF, #4080FF) !important;
+      border: none !important;
+
+      &:hover {
+        background: linear-gradient(135deg, #0f4ed9, #3373ee) !important;
+      }
+
+      &:active {
+        background: linear-gradient(135deg, #0a3db6, #2a66d8) !important;
+      }
+    }
+  }
+}

@@ -1,0 +1,99 @@
+/* RoleSelectPage.scss */
+// 外层容器：作为背景伪元素的定位基准（关键修复）
+.role-select-container {
+  min-height: 100vh;
+  padding: 40px 20px;
+  background-color: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative; // 关键1：给容器加定位，让伪元素绑定到这里
+  z-index: 0; // 基础层级
+
+  // 页面标题（提升层级，避免被背景覆盖）
+  .page-header {
+    text-align: center;
+    margin-bottom: 40px;
+    position: relative; // 关键2：标题层级高于背景伪元素
+    z-index: 2; 
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #000; // 保留黑色标题，和截图一致
+      margin: 0 0 8px 0;
+    }
+
+    p {
+      font-size: 14px;
+      color: #666;
+      margin: 0;
+    }
+  }
+
+  // 背景图模糊层（修复定位+替换mask，避免遮挡文字）
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: url('背景图2.jpg') no-repeat center center;
+    background-size: cover;
+    transform: scale(1.05);
+    z-index: 1; // 关键3：伪元素层级介于容器和标题之间，不覆盖标题
+    // 替换mask（兼容性差+遮挡文字）：用混合模式暗化，不影响文字显示
+    background-color: rgba(0, 0, 0, 0.1); // 降低暗化程度，保证文字清晰
+    background-blend-mode: multiply;
+    // 可选：轻微模糊，不遮挡文字
+    filter: blur(1px);
+  }
+
+  // 卡片容器（提升层级）
+  .role-card-wrapper {
+    display: flex;
+    gap: 40px;
+    max-width: 800px;
+    width: 100%;
+    justify-content: center;
+    position: relative; // 卡片层级高于背景伪元素
+    z-index: 2;
+
+    // 角色卡片
+    .role-card {
+      width: 300px;
+      height: 200px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      transition: all 0.3s ease;
+      background-color: #fff; // 保留白色卡片，和截图一致
+      border-radius: 8px;
+      padding: 0 30px;
+      box-sizing: border-box;
+
+      &:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      h3 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #000;
+        margin: 0 0 8px 0;
+      }
+
+      p {
+        font-size: 14px;
+        color: #666;
+        line-height: 1.5;
+        margin: 0;
+      }
+    }
+  }
+}

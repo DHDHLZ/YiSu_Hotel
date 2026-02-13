@@ -1,0 +1,170 @@
+.login {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative; 
+  overflow: hidden; 
+  background: #f0f2f5; // 兜底背景，避免加载延迟时的空白
+
+  // 背景图模糊层
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: url('背景图.jpg') no-repeat center center;
+    background-size: cover;
+    transform: scale(1.05);
+    z-index: 0;
+    // 增加一层暗化渐变，让前景文字更清晰
+    mask: linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0.9));
+  }
+
+  // 登录表单容器（玻璃拟态增强版）
+  .content {
+    width: 420px;
+    padding: 50px 40px;
+    background-color: rgba(255, 255, 255, 0.15); 
+    backdrop-filter: blur(20px) saturate(1.2); // 更高的模糊+饱和度，增强通透感
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 16px;
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    // 增加柔和阴影，提升悬浮感
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1),
+                0 2px 8px rgba(0, 0, 0, 0.05),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    // 容器加载动画
+    animation: fadeInUp 0.4s ease-out;
+
+    // 登录标题样式
+    h1 {
+      margin: 0 0 40px 0;
+      font-size: 36px;
+      font-weight: 700;
+      color: #0a0a0a;
+      letter-spacing: 0.5px;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.3);
+    }
+
+    // 输入框容器
+    .input-group {
+      margin-bottom: 24px;
+      position: relative;
+
+      input {
+        width: 100%;
+        height: 52px;
+        padding: 0 16px;
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid rgba(247, 245, 245, 0.4);
+        border-radius: 12px;
+        font-size: 20px;
+        color: #060606;
+        transition: all 0.3s ease;
+        // 输入框聚焦效果
+        &:focus {
+          outline: none;
+          border-color: #1890ff;
+          background: rgba(255, 255, 255, 0.9);
+          box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.1);
+        }
+        // 输入框悬浮效果
+        &:hover {
+          border-color: rgba(255, 255, 255, 0.6);
+        }
+      }
+    }
+
+    .login-extra {
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  /* 核心：修改这里的字号，比如从14px放大到16px */
+  font-size: 18px; 
+
+  .remember-me {
+    /* 可选：单独调整「记住密码」文字字号（优先级更高） */
+    font-size: 18px;
+  }
+
+  .forget-link {
+    color: #e6f7ff;
+    font-weight: 500;
+    /* 可选：单独调整「忘记密码」链接字号 */
+    font-size: 18px;
+    &:hover {
+      color: #1890ff;
+      text-decoration: underline;
+    }
+  }
+}
+
+/* 补充：如果复选框文字没生效，加这行（适配 Ant Design 的 Checkbox 组件） */
+.login-extra .ant-checkbox-wrapper {
+  font-size: inherit; /* 继承父级 .login-extra 的字号 */
+  /* 或直接设置：font-size: 16px; */
+}
+    // 立即登录按钮样式
+    .ant-btn-primary {
+      width: 100%;
+      height: 54px;
+      background: linear-gradient(135deg, #001529 0%, #002140 100%) !important;
+      border: none !important;
+      border-radius: 12px !important;
+      font-size: 18px !important;
+      font-weight: 600 !important;
+      color: #fff !important;
+      box-shadow: 0 4px 12px rgba(0, 21, 41, 0.3);
+      transition: all 0.3s ease;
+      &:hover {
+        background: linear-gradient(135deg, #002140 0%, #003366 100%) !important;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 21, 41, 0.4);
+      }
+      &:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 8px rgba(0, 21, 41, 0.3);
+      }
+    }
+
+    // 注册链接样式
+.register-link {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #f0f0f0;
+
+  a {
+    color: #1890ff;
+    font-weight: 500;
+    // 1. 修改字体大小（示例改为16px，你可根据需求调整）
+    font-size: 18px;
+    // 2. 设置字体（推荐通用字体栈，保证多系统兼容）
+    font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    &:hover {
+      color: #010d17;
+      text-decoration: underline;
+    }
+  }
+}
+  }
+}
+
+// 容器入场动画
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
