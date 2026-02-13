@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试登录</title>
+</head>
+<body>
+    <h1>测试登录</h1>
+    <form id="loginForm">
+        <div>
+            <label for="email">邮箱：</label>
+            <input type="email" id="email" value="123@qq.com" required>
+        </div>
+        <div>
+            <label for="password">密码：</label>
+            <input type="password" id="password" value="admin123" required>
+        </div>
+        <button type="submit">登录</button>
+    </form>
+    <div id="result"></div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('result');
+            
+            resultDiv.innerHTML = '登录中...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/users/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `登录成功！<br>Token: ${data.token}<br>User: ${JSON.stringify(data.user)}`;
+                } else {
+                    resultDiv.innerHTML = `登录失败：${data.message}`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `错误：${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>

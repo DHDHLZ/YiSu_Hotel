@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>测试酒店创建</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    .container {
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    h1 {
+      color: #333;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #4CAF50;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 10px;
+      border-radius: 4px;
+      display: none;
+    }
+    .success {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .error {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>测试酒店创建</h1>
+    
+    <div class="form-group">
+      <label>Token:</label>
+      <input type="text" id="token" placeholder="请输入登录后获取的token">
+    </div>
+    
+    <div class="form-group">
+      <label>酒店名称（中文）:</label>
+      <input type="text" id="nameZh" value="测试酒店">
+    </div>
+    
+    <div class="form-group">
+      <label>酒店名称（英文）:</label>
+      <input type="text" id="nameEn" value="Test Hotel">
+    </div>
+    
+    <div class="form-group">
+      <label>酒店地址:</label>
+      <input type="text" id="address" value="测试地址123号">
+    </div>
+    
+    <div class="form-group">
+      <label>酒店星级:</label>
+      <input type="number" id="starLevel" value="4" min="1" max="5">
+    </div>
+    
+    <div class="form-group">
+      <label>开业时间:</label>
+      <input type="date" id="openingDate" value="2024-01-01">
+    </div>
+    
+    <button onclick="createHotel()">创建酒店</button>
+    
+    <div id="result"></div>
+  </div>
+
+  <script>
+    async function createHotel() {
+      const token = document.getElementById('token').value;
+      const nameZh = document.getElementById('nameZh').value;
+      const nameEn = document.getElementById('nameEn').value;
+      const address = document.getElementById('address').value;
+      const starLevel = parseInt(document.getElementById('starLevel').value);
+      const openingDate = document.getElementById('openingDate').value;
+      
+      const hotelData = {
+        name: {
+          zh: nameZh,
+          en: nameEn
+        },
+        address: address,
+        starLevel: starLevel,
+        openingDate: openingDate,
+        images: ['https://example.com/image1.jpg'],
+        attractions: ['景点1', '景点2'],
+        transportation: ['地铁1号线', '公交2路'],
+        shoppingMalls: ['商场1', '商场2'],
+        amenities: ['免费WiFi', '早餐', '健身房']
+      };
+      
+      const resultDiv = document.getElementById('result');
+      resultDiv.style.display = 'block';
+      resultDiv.className = '';
+      resultDiv.textContent = '正在创建酒店...';
+      
+      try {
+        const response = await fetch('http://localhost:3000/api/hotels/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(hotelData)
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          resultDiv.className = 'success';
+          resultDiv.textContent = '创建成功！酒店ID: ' + data.hotel.id;
+        } else {
+          resultDiv.className = 'error';
+          resultDiv.textContent = '创建失败: ' + (data.message || '未知错误');
+        }
+      } catch (error) {
+        resultDiv.className = 'error';
+        resultDiv.textContent = '请求失败: ' + error.message;
+      }
+    }
+  </script>
+</body>
+</html>
