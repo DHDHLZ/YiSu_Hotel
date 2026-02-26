@@ -1,14 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Input, DatePicker, message } from 'antd';
+import { Button, Input, DatePicker, message, Space, Typography } from 'antd';
+import { LogoutOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { useHotel } from '../../context/UserContext';
+import { useUser } from '../../context/UserContext';
 import '../../App.css';
 
 const { RangePicker } = DatePicker;
+const { Text } = Typography;
 
 const CustomerHome = () => {
   const navigate = useNavigate();
   const { updateSearchParams } = useHotel();
+  const { user, logout } = useUser();
+
+  // 处理登出
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
   
   const [formData, setFormData] = useState({
     keyword: '',
@@ -16,6 +27,9 @@ const CustomerHome = () => {
     checkIn: '',
     checkOut: ''
   });
+  
+  // 选中的标签状态
+  const [selectedTags, setSelectedTags] = useState([]);
   
   // 城市选择弹窗状态
   const [showCityPicker, setShowCityPicker] = useState(false);
@@ -631,10 +645,13 @@ const CustomerHome = () => {
 
   // 处理快捷标签点击
   const selectQuickTag = (tag) => {
-    setFormData(prev => ({
-      ...prev,
-      keyword: tag.name
-    }));
+    setSelectedTags(prev => {
+      if (prev.includes(tag.name)) {
+        return prev.filter(t => t !== tag.name);
+      } else {
+        return [...prev, tag.name];
+      }
+    });
   };
 
   // 处理省份展开/折叠
@@ -653,6 +670,134 @@ const CustomerHome = () => {
       location: city.name
     }));
     setShowCityPicker(false);
+  };
+
+  // 使用设备定位获取当前城市
+  const getCurrentLocation = () => {
+    console.log('=== 开始获取当前位置 ===');
+    
+    // 检查浏览器是否支持地理位置API
+    if (!navigator || !navigator.geolocation) {
+      console.error('浏览器不支持地理位置API');
+      message.error('您的浏览器不支持定位功能，请手动选择城市');
+      return;
+    }
+    
+    console.log('浏览器支持地理位置API，开始获取位置...');
+    
+    const loadingMessage = message.loading('正在获取您的位置...', 0);
+    
+    // 设置定位超时
+    const timeoutId = setTimeout(() => {
+      console.error('定位超时');
+      loadingMessage(); // 关闭loading
+      message.error('定位超时，请手动选择城市');
+    }, 10000); // 10秒超时，按照参考实现
+    
+    try {
+      // 使用标准的Geolocation API调用
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          console.log('获取位置成功:', position);
+          clearTimeout(timeoutId);
+          loadingMessage(); // 关闭loading
+          
+          try {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            console.log(`纬度: ${lat}, 经度: ${lng}`);
+            
+            // 调用反向地理编码服务获取城市名称
+            const city = await reverseGeocode(lat, lng);
+            if (city) {
+              console.log('获取城市成功:', city);
+              setFormData(prev => ({
+                ...prev,
+                location: city
+              }));
+              message.success(`已定位到: ${city}`);
+              setShowCityPicker(false);
+            } else {
+              console.log('无法获取城市信息');
+              message.error('无法解析城市名称，请手动选择城市');
+            }
+          } catch (error) {
+            console.error('处理位置数据时出错:', error);
+            message.error('定位失败，请手动选择城市');
+          }
+        },
+        (error) => {
+          console.error('获取位置失败:', error);
+          clearTimeout(timeoutId);
+          loadingMessage(); // 关闭loading
+          
+          let msg = '';
+          switch (error.code) {
+            case error.PERMISSION_DENIED:
+              msg = '您拒绝了位置请求，请手动选择城市';
+              break;
+            case error.POSITION_UNAVAILABLE:
+              msg = '位置信息不可用，请手动选择城市';
+              break;
+            case error.TIMEOUT:
+              msg = '定位超时，请手动选择城市';
+              break;
+            default:
+              msg = '未知错误，请手动选择城市';
+          }
+          console.error(msg);
+          message.error(msg);
+        },
+        {
+          enableHighAccuracy: true,   // 使用高精度模式
+          timeout: 10000,             // 10秒超时
+          maximumAge: 0               // 不使用缓存的位置
+        }
+      );
+    } catch (error) {
+      console.error('调用地理位置API时出错:', error);
+      clearTimeout(timeoutId);
+      loadingMessage(); // 关闭loading
+      message.error('定位失败，请手动选择城市');
+    }
+  };
+
+  // 反向地理编码函数 - 根据用户提供的参考实现
+  const reverseGeocode = async (lat, lng) => {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=zh-CN&zoom=10&email=contact@example.com`;
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'YiSu Hotel App/1.0 (contact@example.com)' // 按照参考实现设置User-Agent
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('反向地理编码API请求失败');
+      }
+      
+      const data = await response.json();
+      console.log('Nominatim API响应:', data);
+      
+      const address = data.address || {};
+      // 按照参考实现，依次尝试不同的地址字段
+      const city = address.city || address.town || address.village || address.county || address.province || address.state;
+      
+      if (city) {
+        // 确保城市名称格式正确
+        if (!city.includes('市') && !city.includes('省') && !city.includes('自治区') && !city.includes('特别行政区')) {
+          // 对于中国的城市，添加"市"后缀
+          if (address.country === '中国' || address.country === 'China') {
+            return city + '市';
+          }
+        }
+        return city;
+      }
+      return null;
+    } catch (error) {
+      console.error('反向地理编码失败:', error);
+      return null;
+    }
   };
 
   // 打开城市选择器
@@ -694,12 +839,200 @@ const CustomerHome = () => {
       checkOut: formData.checkOut
     });
     
+    // 添加选中的标签到查询参数
+    if (selectedTags.length > 0) {
+      selectedTags.forEach(tag => {
+        searchParams.append('tags', tag);
+      });
+    }
+    
     // 跳转到酒店列表页
     navigate(`/customer/list?${searchParams.toString()}`);
   };
 
+  // 轮播Banner状态
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [bannerImages, setBannerImages] = useState([]);
+  
+  // 占位图片路径 - 使用本地占位图片
+  const placeholderImage = "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=no%20image%20available%20placeholder%20with%20simple%20design&image_size=landscape_16_9";
+  
+  // 从API获取酒店数据
+  const fetchBannerHotels = async () => {
+    try {
+      // 调用新的Banner酒店API获取管理员选择的Banner酒店列表
+      const response = await fetch('http://localhost:3001/api/hotels/banner');
+      if (!response.ok) {
+        throw new Error('Failed to fetch banner hotels');
+      }
+      const data = await response.json();
+      
+      if (data.success && data.hotels) {
+        console.log('Banner hotels from API:', data.hotels);
+        
+        // 转换为Banner图片数据格式
+        const bannerData = data.hotels.map((hotel, index) => {
+          // 使用酒店的第一张图片，如果没有则根据酒店名称生成自定义图片
+          let hotelImage;
+          if (hotel.images && hotel.images.length > 0) {
+            hotelImage = hotel.images[0];
+          } else {
+            // 根据酒店名称生成自定义图片，使用正确的API地址
+            const hotelNameEncoded = encodeURIComponent(hotel.name.zh);
+            hotelImage = `https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=${hotelNameEncoded}%20hotel%20modern%20exterior&image_size=landscape_16_9`;
+          }
+          
+          return {
+            id: index + 1,
+            hotelId: hotel.id,
+            url: hotelImage,
+            alt: hotel.name.zh,
+            hotelName: hotel.name.zh
+          };
+        });
+        
+        // 清除旧的localStorage数据，避免加载旧的图片URL
+        localStorage.removeItem('bannerHotels');
+        // 存储新的Banner数据到localStorage
+        console.log('Storing banner hotels to localStorage:', bannerData);
+        localStorage.setItem('bannerHotels', JSON.stringify(bannerData));
+        // 设置Banner数据
+        setBannerImages(bannerData);
+        console.log('Banner images set successfully');
+      } else {
+        // 如果没有Banner酒店，使用默认数据
+        console.log('No banner hotels found, using default data');
+        throw new Error('No banner hotels found');
+      }
+    } catch (error) {
+      console.error('Error fetching banner hotels:', error);
+      // 如果API请求失败，使用默认的Banner数据
+      const defaultBannerData = [
+        {
+          id: 1,
+          hotelId: 1,
+          url: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=modern%20hotel%20exterior%20with%20city%20view&image_size=landscape_16_9",
+          alt: "现代酒店外观",
+          hotelName: "现代城市酒店"
+        },
+        {
+          id: 2,
+          hotelId: 2,
+          url: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=luxury%20hotel%20lobby%20with%20chandelier&image_size=landscape_16_9",
+          alt: "豪华酒店大堂",
+          hotelName: "豪华度假酒店"
+        },
+        {
+          id: 3,
+          hotelId: 3,
+          url: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=budget%20hotel%20room%20clean%20simple&image_size=landscape_16_9",
+          alt: "经济型酒店房间",
+          hotelName: "经济型快捷酒店"
+        },
+        {
+          id: 4,
+          hotelId: 4,
+          url: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=boutique%20hotel%20exterior%20modern%20design&image_size=landscape_16_9",
+          alt: "精品酒店外观",
+          hotelName: "精品设计酒店"
+        },
+        {
+          id: 5,
+          hotelId: 5,
+          url: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=business%20hotel%20with%20meeting%20rooms&image_size=landscape_16_9",
+          alt: "商务酒店会议室",
+          hotelName: "商务会议酒店"
+        }
+      ];
+      // 清除旧的localStorage数据
+      localStorage.removeItem('bannerHotels');
+      // 存储默认数据到localStorage
+      console.log('Storing default banner hotels to localStorage');
+      localStorage.setItem('bannerHotels', JSON.stringify(defaultBannerData));
+      setBannerImages(defaultBannerData);
+      console.log('Default banner images set successfully');
+    }
+  };
+  
+  // 组件加载时获取酒店数据
+  useEffect(() => {
+    console.log('Component mounted, checking localStorage...');
+    // 清除旧的localStorage数据，确保获取最新的酒店信息
+    localStorage.removeItem('bannerHotels');
+    console.log('Cleared old banner hotels data from localStorage');
+    // 直接从API获取最新的酒店数据
+    console.log('Fetching latest banner hotels from API');
+    fetchBannerHotels();
+  }, []);
+  
+  // 自动轮播效果
+  useEffect(() => {
+    if (bannerImages.length === 0) return;
+    
+    const interval = setInterval(() => {
+      setCurrentSlide((prev) => (prev === bannerImages.length - 1 ? 0 : prev + 1));
+    }, 5000);
+    
+    return () => clearInterval(interval);
+  }, [bannerImages]);
+  
+  // 处理图片点击，跳转到对应酒店详情页
+  const handleBannerClick = (hotelId, hotelName) => {
+    navigate(`/detail/${hotelId}?hotelName=${encodeURIComponent(hotelName)}`);
+  };
+
   return (
     <div className="home-container">
+      {/* 轮播Banner */}
+      <div className="banner-container">
+        <div 
+          className="banner-slider"
+          style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+        >
+          {bannerImages.map((image) => (
+            <div 
+              key={image.id} 
+              className="banner-slide"
+              onClick={() => handleBannerClick(image.hotelId, image.hotelName)}
+              style={{ cursor: 'pointer' }}
+            >
+              <img 
+                src={image.url} 
+                alt={image.alt} 
+                className="banner-image"
+              />
+              {/* 酒店名称叠加层 */}
+              <div className="banner-overlay">
+                <div className="banner-hotel-name">{image.hotelName}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* 轮播指示器 */}
+        <div className="banner-indicators">
+          {bannerImages.map((_, index) => (
+            <div 
+              key={index} 
+              className={`banner-indicator ${currentSlide === index ? 'active' : ''}`}
+              onClick={() => setCurrentSlide(index)}
+            />
+          ))}
+        </div>
+      </div>
+      
+      {/* 用户信息和登出按钮 */}
+      <div className="user-info-section">
+        <Space size="middle">
+          <Text style={{ fontSize: 14 }}>你好，{user?.username}</Text>
+          <Button onClick={() => navigate('/customer/orders')} size="small">
+            我的订单
+          </Button>
+          <Button danger icon={<LogoutOutlined />} onClick={handleLogout} size="small">
+            登出
+          </Button>
+        </Space>
+      </div>
+      
       {/* 核心查询区域 */}
       <div className="search-container">
         {/* 当前地点 */}
@@ -715,9 +1048,19 @@ const CustomerHome = () => {
             <div className="city-picker-content" onClick={(e) => e.stopPropagation()}>
               <div className="city-picker-header">
                 <h3>选择城市</h3>
-                <button className="close-btn" onClick={closeCityPicker}>
-                  ✕
-                </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <Button 
+                    type="link" 
+                    size="small" 
+                    onClick={getCurrentLocation}
+                    style={{ color: '#1890ff', padding: '0 8px' }}
+                  >
+                    📍 使用当前位置
+                  </Button>
+                  <button className="close-btn" onClick={closeCityPicker}>
+                    ✕
+                  </button>
+                </div>
               </div>
               <div className="city-picker-body">
                 {/* 热门城市 */}
@@ -791,6 +1134,28 @@ const CustomerHome = () => {
             size="large"
             onChange={handleDateChange}
             placeholder={['入住日期', '离店日期']}
+            // 添加styles确保日历在手机端不会超出屏幕
+            styles={{
+              popup: {
+                root: {
+                  maxWidth: '90vw',
+                  overflow: 'auto'
+                }
+              }
+            }}
+            // 设置只展示一个月的日历
+            picker="date"
+            format="YYYY-MM-DD"
+            // 限制最小入住日期为今天
+            disabledDate={(current) => {
+              return current && current < dayjs().startOf('day');
+            }}
+            // 限制离店日期必须晚于入住日期
+            presets={{
+              '今天入住': [dayjs(), dayjs().add(1, 'day')],
+              '明天入住': [dayjs().add(1, 'day'), dayjs().add(2, 'day')],
+              '周末': [dayjs().startOf('week').add(5, 'day'), dayjs().startOf('week').add(7, 'day')]
+            }}
           />
         </div>
         
@@ -799,7 +1164,7 @@ const CustomerHome = () => {
           {quickTags.map(tag => (
             <div 
               key={tag.id}
-              className="quick-tag"
+              className={`quick-tag ${selectedTags.includes(tag.name) ? 'selected' : ''}`}
               onClick={() => selectQuickTag(tag)}
             >
               <span className="tag-icon">{tag.icon}</span>

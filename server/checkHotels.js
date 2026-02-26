@@ -1,24 +1,19 @@
 const { Hotel } = require('./models');
 
-async function checkHotels() {
+(async () => {
   try {
-    console.log('正在查询酒店数据...');
+    console.log('=== 检查酒店数据 ===');
     const hotels = await Hotel.findAll();
-    console.log('酒店总数:', hotels.length);
+    console.log('酒店数量:', hotels.length);
     
     if (hotels.length > 0) {
-      console.log('\n酒店详情:');
-      hotels.forEach((hotel, index) => {
-        console.log(`${index + 1}. ${hotel.name.zh} - 状态: ${hotel.status} - 创建者: ${hotel.createdBy}`);
+      hotels.forEach(h => {
+        console.log(`ID: ${h.id}, 名称: ${h.name?.zh}, 状态: ${h.status}, 城市: ${h.city}`);
       });
     } else {
-      console.log('数据库中暂无酒店数据');
+      console.log('数据库中没有酒店数据');
     }
   } catch (error) {
-    console.error('查询出错:', error.message);
-  } finally {
-    process.exit();
+    console.error('检查酒店数据时出错:', error.message);
   }
-}
-
-checkHotels();
+})();

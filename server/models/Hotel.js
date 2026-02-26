@@ -52,12 +52,33 @@ const Hotel = sequelize.define('Hotel', {
     allowNull: true,
     defaultValue: []
   },
+  tags: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: []
+  },
   status: {
     type: DataTypes.ENUM('pending', 'approved', 'rejected', 'offline'),
     defaultValue: 'pending'
   },
   rejectReason: {
     type: DataTypes.TEXT,
+    allowNull: true
+  },
+  rejectedBy: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'users',
+      key: 'id'
+    }
+  },
+  offlineDate: {
+    type: DataTypes.DATEONLY,
+    allowNull: true
+  },
+  restoreDate: {
+    type: DataTypes.DATEONLY,
     allowNull: true
   },
   createdBy: {
@@ -67,6 +88,16 @@ const Hotel = sequelize.define('Hotel', {
       model: 'users',
       key: 'id'
     }
+  },
+  banner: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+    allowNull: false
+  },
+  bannerOrder: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    allowNull: false
   },
   createdAt: {
     type: DataTypes.DATE,

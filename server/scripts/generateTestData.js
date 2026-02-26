@@ -92,7 +92,8 @@ const generateHotelImages = () => {
   const images = [];
   const count = Math.floor(Math.random() * 5) + 3; // 3-8张图片
   for (let i = 0; i < count; i++) {
-    images.push(`https://neeko-copilot.bytedance.net/api/text2image?prompt=modern%20hotel%20exterior%20and%20interior&size=800x600`);
+    // 使用占位符图片替代无法访问的API
+    images.push(`https://via.placeholder.com/800x600?text=Hotel+Image+${i+1}`);
   }
   return images;
 };

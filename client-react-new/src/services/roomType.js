@@ -59,7 +59,7 @@ export const getHotelRoomTypes = async (hotelId, token = '') => {
     const response = await axios.get(`${API_BASE_URL}/hotels/room-type/hotel/${hotelId}`, {
       headers
     });
-    return response.data.roomTypes;
+    return response.data;
   } catch (error) {
     console.error('Get hotel room types API error:', error);
     throw new Error(error.response?.data?.message || '获取房型列表失败');

@@ -13,58 +13,41 @@ const Login = () => {
 
   useEffect(() => {
     // 页面加载时检测设备类型
-    const isMobile = deviceDetector.isMobile();
-    console.log('Device detected:', isMobile ? 'Mobile' : 'Desktop');
+    deviceDetector.isMobile();
   }, []);
 
   const onFinish = async (values) => {
     setLoading(true);
     try {
       const { email, password } = values;
-      console.log('Sending login request with email:', email);
       
+      // 调用登录函数
       const result = await login(email, password);
       
       message.success('登录成功');
-      console.log('Login result:', result);
       
       const { user } = result;
-      console.log('User from response:', user);
       
       if (user && user.role) {
         const isMobile = deviceDetector.isMobile();
-        console.log('Device type:', isMobile ? 'Mobile' : 'Desktop');
         
         // 访问控制逻辑
         if (isMobile && (user.role === 'merchant' || user.role === 'admin')) {
           message.error('商家和管理员账号只能在PC端登录');
           return;
-        } else if (!isMobile && user.role === 'customer') {
-          message.error('客户账号只能在手机端登录');
-          return;
         }
         
         // 根据角色跳转
-        if (user.role === 'customer') {
-          console.log('Redirecting to customer page');
-          navigate('/customer');
-        } else if (user.role === 'merchant') {
-          console.log('Redirecting to merchant page');
-          navigate('/merchant');
-        } else if (user.role === 'admin') {
-          console.log('Redirecting to admin page');
-          navigate('/admin');
-        } else {
-          console.log('Unknown user role:', user.role);
-          message.error('未知用户角色');
-        }
+        const redirectPath = user.role === 'customer' ? '/customer' : user.role === 'merchant' ? '/merchant' : '/admin';
+        
+        navigate(redirectPath);
       } else {
-        console.log('No user role found in response:', user);
         message.error('登录成功但无法获取用户信息');
       }
     } catch (error) {
-      console.error('Login error:', error);
-      message.error(error.message || '登录失败，请重试');
+      const errorMessage = error.message || '登录失败，请重试';
+      const detailedMessage = error.code === 'ERR_NETWORK' ? '网络连接失败，请检查后端服务器是否正在运行' : errorMessage;
+      message.error(detailedMessage);
     } finally {
       setLoading(false);
     }

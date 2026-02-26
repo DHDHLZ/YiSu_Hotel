@@ -36,6 +36,11 @@ const RoomType = sequelize.define('RoomType', {
     allowNull: true,
     defaultValue: []
   },
+  roomCount: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 10
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW

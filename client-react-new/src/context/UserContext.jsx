@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { initUser, getCurrentUser } from '../services/auth';
+import { initUser, getCurrentUser, login as authLogin } from '../services/auth';
 
 // 创建用户上下文
 const UserContext = createContext(null);
@@ -31,7 +31,6 @@ export const UserProvider = ({ children }) => {
           setUser(null);
         }
       } catch (err) {
-        console.error('Initialize user error:', err);
         setError('初始化用户失败');
       } finally {
         setLoading(false);
@@ -41,13 +40,53 @@ export const UserProvider = ({ children }) => {
     initializeUser();
   }, []);
 
+  // 监听localStorage变化，自动更新用户状态
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const storedUser = initUser();
+      if (storedUser) {
+        setUser(storedUser);
+      } else {
+        setUser(null);
+      }
+    };
+
+    // 监听localStorage变化
+    window.addEventListener('storage', handleStorageChange);
+
+    // 定期检查localStorage（因为同页面的localStorage变化不会触发storage事件）
+    const checkInterval = setInterval(() => {
+      const storedUser = initUser();
+      const currentUserJson = JSON.stringify(user);
+      const storedUserJson = JSON.stringify(storedUser);
+      
+      if (currentUserJson !== storedUserJson) {
+        if (storedUser) {
+          setUser(storedUser);
+        } else {
+          setUser(null);
+        }
+      }
+    }, 1000); // 每秒检查一次
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(checkInterval);
+    };
+  }, [user]);
+
   // 登录
   const login = async (email, password) => {
     try {
       setLoading(true);
       setError(null);
-      // 这里会在auth.js中处理API调用和localStorage存储
-      // 登录成功后会更新user状态
+      // 调用auth.js中的login函数
+      const result = await authLogin(email, password);
+      // 登录成功后更新user状态
+      if (result.user) {
+        setUser(result.user);
+      }
+      return result;
     } catch (err) {
       setError(err.message);
       throw err;

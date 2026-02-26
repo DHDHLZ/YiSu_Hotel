@@ -3,53 +3,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>测试登录</title>
+    <title>登录测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 </head>
 <body>
-    <h1>测试登录</h1>
-    <form id="loginForm">
-        <div>
-            <label for="email">邮箱：</label>
-            <input type="email" id="email" value="123@qq.com" required>
-        </div>
-        <div>
-            <label for="password">密码：</label>
-            <input type="password" id="password" value="admin123" required>
-        </div>
-        <button type="submit">登录</button>
-    </form>
+    <h1>登录测试页面</h1>
+    <div>
+        <label>邮箱:</label>
+        <input type="email" id="email" value="155@qq.com">
+    </div>
+    <div>
+        <label>密码:</label>
+        <input type="password" id="password" value="123456">
+    </div>
+    <button onclick="testLogin()">测试登录</button>
     <div id="result"></div>
 
     <script>
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
+        const API_BASE_URL = 'http://localhost:3000/api';
+
+        async function testLogin() {
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
             const resultDiv = document.getElementById('result');
-            
-            resultDiv.innerHTML = '登录中...';
-            
+
+            resultDiv.innerHTML = '正在登录...';
+
             try {
-                const response = await fetch('http://localhost:3000/api/users/login', {
-                    method: 'POST',
+                console.log('开始登录测试...');
+                
+                const response = await axios.post(`${API_BASE_URL}/users/login`, {
+                    email, password
+                }, {
                     headers: {
                         'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ email, password })
+                    }
                 });
+
+                console.log('登录响应:', response);
                 
-                const data = await response.json();
-                
-                if (response.ok) {
-                    resultDiv.innerHTML = `登录成功！<br>Token: ${data.token}<br>User: ${JSON.stringify(data.user)}`;
+                if (response.data.success) {
+                    resultDiv.innerHTML = `
+                        <h2>登录成功！</h2>
+                        <p>用户信息: ${JSON.stringify(response.data.user)}</p>
+                        <p>Token: ${response.data.token}</p>
+                        <p>已保存到localStorage</p>
+                    `;
+                    
+                    // 保存到localStorage
+                    localStorage.setItem('token', response.data.token);
+                    localStorage.setItem('user', JSON.stringify(response.data.user));
+                    
+                    console.log('localStorage中的user:', localStorage.getItem('user'));
+                    
+                    // 测试跳转
+                    setTimeout(() => {
+                        window.location.href = 'http://localhost:5173/customer';
+                    }, 2000);
                 } else {
-                    resultDiv.innerHTML = `登录失败：${data.message}`;
+                    resultDiv.innerHTML = `<h2>登录失败</h2><p>${response.data.message}</p>`;
                 }
             } catch (error) {
-                resultDiv.innerHTML = `错误：${error.message}`;
+                console.error('登录错误:', error);
+                resultDiv.innerHTML = `<h2>登录错误</h2><p>${error.message}</p>`;
             }
-        });
+        }
+
+        // 页面加载时测试localStorage
+        window.onload = function() {
+            const user = localStorage.getItem('user');
+            if (user) {
+                console.log('localStorage中已存在用户信息:', user);
+            }
+        };
     </script>
 </body>
 </html>

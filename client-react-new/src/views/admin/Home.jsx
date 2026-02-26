@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Row, Col, Typography, Statistic, Button, Table, Tag, Space, Divider, Spin, Alert } from 'antd';
-import { UserOutlined, HomeOutlined, CheckCircleOutlined, CloseCircleOutlined, PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons';
+import { Card, Row, Col, Typography, Statistic, Button, Table, Tag, Space, Divider, Spin, Alert, Modal, Form, Input, DatePicker, message } from 'antd';
+import { UserOutlined, HomeOutlined, CheckCircleOutlined, CloseCircleOutlined, PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, LogoutOutlined, DownCircleOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useUser } from '../../context/UserContext';
+import API_BASE_URL from '../../config/api';
+import dayjs from 'dayjs';
+
+const { TextArea } = Input;
 
 const { Title, Text } = Typography;
 
 const AdminHome = () => {
   const navigate = useNavigate();
+  const { user, logout } = useUser();
   const [stats, setStats] = useState({
     totalUsers: 0,
     totalHotels: 0,
@@ -18,6 +24,19 @@ const AdminHome = () => {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [customers, setCustomers] = useState([]);
   const [showCustomers, setShowCustomers] = useState(false);
+  const [showPendingOnly, setShowPendingOnly] = useState(false);
+  const [rejectModalVisible, setRejectModalVisible] = useState(false);
+  const [currentHotelId, setCurrentHotelId] = useState(null);
+  const [rejectForm] = Form.useForm();
+  const [offlineModalVisible, setOfflineModalVisible] = useState(false);
+  const [offlineHotelId, setOfflineHotelId] = useState(null);
+  const [offlineForm] = Form.useForm();
+
+  // 处理登出
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
 
   useEffect(() => {
     // 从API获取实际的统计数据和酒店列表
@@ -31,7 +50,7 @@ const AdminHome = () => {
         }
         
         // 获取酒店统计数据
-        const statsResponse = await fetch('http://localhost:3000/api/hotels/stats', {
+        const statsResponse = await fetch(`${API_BASE_URL}/hotels/stats`, {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -40,7 +59,7 @@ const AdminHome = () => {
         console.log('Fetched stats:', statsData);
         
         // 获取用户统计数据
-        const userStatsResponse = await fetch('http://localhost:3000/api/users/stats', {
+        const userStatsResponse = await fetch(`${API_BASE_URL}/users/stats`, {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -49,7 +68,7 @@ const AdminHome = () => {
         console.log('Fetched user stats:', userStatsData);
         
         // 获取所有酒店列表
-        const hotelsResponse = await fetch('http://localhost:3000/api/hotels/', {
+        const hotelsResponse = await fetch(`${API_BASE_URL}/hotels/`, {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -58,7 +77,7 @@ const AdminHome = () => {
         console.log('Fetched hotels:', hotelsData);
         
         // 处理酒店数据，匹配表格期望的格式
-        const formattedHotels = hotelsData.hotels.map(hotel => ({
+        const formattedHotels = (hotelsData.hotels || []).map(hotel => ({
           id: hotel.id,
           name: hotel.name.zh,
           location: hotel.address,
@@ -100,6 +119,27 @@ const AdminHome = () => {
 
   // 审核酒店
   const handleReviewHotel = async (hotelId, status) => {
+    if (status === 'rejected') {
+      // 显示拒绝理由输入弹窗
+      setCurrentHotelId(hotelId);
+      rejectForm.resetFields();
+      setRejectModalVisible(true);
+    } else {
+      // 直接批准
+      await reviewHotel(hotelId, status);
+    }
+  };
+
+  // 处理拒绝理由提交
+  const handleRejectSubmit = async (values) => {
+    if (currentHotelId) {
+      await reviewHotel(currentHotelId, 'rejected', values.reason);
+      setRejectModalVisible(false);
+    }
+  };
+
+  // 实际的审核函数
+  const reviewHotel = async (hotelId, status, reason = '') => {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -107,81 +147,181 @@ const AdminHome = () => {
         return;
       }
       
-      const response = await fetch(`http://10.146.128.248:3000/api/hotels/${hotelId}/review`, {
+      const response = await fetch(`${API_BASE_URL}/hotels/${hotelId}/review`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status, rejectReason: reason })
       });
       
       const data = await response.json();
       if (data.success) {
         // 重新获取酒店列表
-        const fetchAdminData = async () => {
-          setLoading(true);
-          try {
-            const token = localStorage.getItem('token');
-            if (!token) {
-              console.error('No token found');
-              return;
-            }
-            
-            // 获取酒店统计数据
-            const statsResponse = await fetch('http://localhost:3000/api/hotels/stats', {
-              headers: {
-                Authorization: `Bearer ${token}`
-              }
-            });
-            const statsData = await statsResponse.json();
-            
-            // 获取用户统计数据
-            const userStatsResponse = await fetch('http://localhost:3000/api/users/stats', {
-              headers: {
-                Authorization: `Bearer ${token}`
-              }
-            });
-            const userStatsData = await userStatsResponse.json();
-            
-            // 获取所有酒店列表
-            const hotelsResponse = await fetch('http://localhost:3000/api/hotels/', {
-              headers: {
-                Authorization: `Bearer ${token}`
-              }
-            });
-            const hotelsData = await hotelsResponse.json();
-            
-            // 处理酒店数据，匹配表格期望的格式
-            const formattedHotels = hotelsData.hotels.map(hotel => ({
-              id: hotel.id,
-              name: hotel.name.zh,
-              location: hotel.address,
-              starRating: hotel.starLevel,
-              status: hotel.status
-            }));
-            
-            // 更新状态
-            setHotels(formattedHotels);
-            setStats({
-              totalUsers: userStatsData.success ? userStatsData.stats.customerCount : 0, // 显示客户账户数量
-              totalHotels: statsData.success ? statsData.stats.totalHotels : 0,
-              pendingReviews: statsData.success ? statsData.stats.pendingHotels : 0,
-              activeBookings: 0 // 暂时设为0，实际应该从订单API获取
-            });
-          } catch (error) {
-            console.error('Failed to fetch admin data:', error);
-          } finally {
-            setLoading(false);
-          }
-        };
-        
-        fetchAdminData();
+        await fetchAdminData();
       } else {
         console.error('Failed to review hotel:', data.message);
       }
     } catch (error) {
       console.error('Error reviewing hotel:', error);
+    }
+  };
+
+  // 打开下线弹窗
+  const handleOpenOfflineModal = (hotelId) => {
+    setOfflineHotelId(hotelId);
+    offlineForm.resetFields();
+    // 默认选择明天作为下线日期
+    offlineForm.setFieldsValue({ offlineDate: dayjs().add(1, 'day') });
+    setOfflineModalVisible(true);
+  };
+
+  // 处理下线提交
+  const handleOfflineSubmit = async (values) => {
+    if (offlineHotelId) {
+      await offlineHotel(offlineHotelId, values.offlineDate.format('YYYY-MM-DD'));
+      setOfflineModalVisible(false);
+    }
+  };
+
+  // 实际的下线函数
+  const offlineHotel = async (hotelId, offlineDate) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.error('No token found');
+        return;
+      }
+      
+      const response = await fetch(`${API_BASE_URL}/hotels/${hotelId}/offline`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ offlineDate })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        // 重新获取酒店列表
+        await fetchAdminData();
+      } else {
+        console.error('Failed to offline hotel:', data.message);
+      }
+    } catch (error) {
+      console.error('Error offlining hotel:', error);
+    }
+  };
+
+  // 删除酒店
+  const handleDeleteHotel = (hotelId) => {
+    // 显示确认弹窗
+    Modal.confirm({
+      title: '确认删除',
+      content: '您确定要删除这家酒店吗？删除后将无法恢复。',
+      okText: '确认删除',
+      cancelText: '取消',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const token = localStorage.getItem('token');
+          if (!token) {
+            console.error('No token found');
+            return;
+          }
+          
+          const response = await fetch(`${API_BASE_URL}/hotels/delete/${hotelId}`, {
+            method: 'DELETE',
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          });
+          
+          const data = await response.json();
+          if (data.success) {
+            message.success('酒店删除成功');
+            // 重新获取酒店列表
+            await fetchAdminData();
+          } else {
+            message.error('删除失败: ' + data.message);
+          }
+        } catch (error) {
+          console.error('Error deleting hotel:', error);
+          message.error('删除失败，请重试');
+        }
+      }
+    });
+  };
+
+  // 提取获取管理员数据的函数
+  const fetchAdminData = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.error('No token found');
+        return;
+      }
+      
+      // 获取酒店统计数据
+      const statsResponse = await fetch(`${API_BASE_URL}/hotels/stats`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const statsData = await statsResponse.json();
+      
+      // 获取用户统计数据
+      const userStatsResponse = await fetch(`${API_BASE_URL}/users/stats`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const userStatsData = await userStatsResponse.json();
+      
+      // 获取所有酒店列表
+      const hotelsResponse = await fetch(`${API_BASE_URL}/hotels/`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const hotelsData = await hotelsResponse.json();
+      
+      // 处理酒店数据，匹配表格期望的格式
+      const formattedHotels = hotelsData.hotels.map(hotel => ({
+        id: hotel.id,
+        name: hotel.name.zh,
+        location: hotel.address,
+        starRating: hotel.starLevel,
+        status: hotel.status,
+        banner: hotel.banner,
+        bannerOrder: hotel.bannerOrder,
+        rejectReason: hotel.rejectReason,
+        offlineDate: hotel.offlineDate
+      }));
+      
+      // 按Banner状态和顺序排序
+      formattedHotels.sort((a, b) => {
+        if (a.banner && !b.banner) return -1;
+        if (!a.banner && b.banner) return 1;
+        if (a.banner && b.banner) return (a.bannerOrder || 0) - (b.bannerOrder || 0);
+        return 0;
+      });
+      
+      // 更新状态
+      setHotels(formattedHotels);
+      setStats({
+        totalUsers: userStatsData.success ? userStatsData.stats.customerCount : 0, // 显示客户账户数量
+        totalHotels: statsData.success ? statsData.stats.totalHotels : 0,
+        pendingReviews: statsData.success ? statsData.stats.pendingHotels : 0,
+        activeBookings: 0 // 暂时设为0，实际应该从订单API获取
+      });
+    } catch (error) {
+      console.error('Failed to fetch admin data:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -194,7 +334,7 @@ const AdminHome = () => {
         return;
       }
       
-      const response = await fetch(`http://localhost:3000/api/hotels/search?keyword=${encodeURIComponent(searchKeyword)}`, {
+      const response = await fetch(`${API_BASE_URL}/hotels/search?keyword=${encodeURIComponent(searchKeyword)}`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -208,8 +348,19 @@ const AdminHome = () => {
           name: hotel.name.zh,
           location: hotel.address,
           starRating: hotel.starLevel,
-          status: hotel.status
+          status: hotel.status,
+          banner: hotel.banner,
+          bannerOrder: hotel.bannerOrder
         }));
+        
+        // 按Banner状态和顺序排序
+        formattedHotels.sort((a, b) => {
+          if (a.banner && !b.banner) return -1;
+          if (!a.banner && b.banner) return 1;
+          if (a.banner && b.banner) return (a.bannerOrder || 0) - (b.bannerOrder || 0);
+          return 0;
+        });
+        
         setHotels(formattedHotels);
       } else {
         console.error('Search failed:', data.message);
@@ -228,7 +379,7 @@ const AdminHome = () => {
         return;
       }
       
-      const response = await fetch('http://localhost:3000/api/users/customers', {
+      const response = await fetch(`${API_BASE_URL}/users/customers`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -256,7 +407,7 @@ const AdminHome = () => {
           return;
         }
         
-        const response = await fetch(`http://localhost:3000/api/users/customers/${userId}/ban`, {
+        const response = await fetch(`${API_BASE_URL}/users/customers/${userId}/ban`, {
           method: 'PUT',
           headers: {
             Authorization: `Bearer ${token}`
@@ -268,7 +419,7 @@ const AdminHome = () => {
           // 重新获取客户列表
           fetchCustomers();
           // 更新用户统计
-          const userStatsResponse = await fetch('http://localhost:3000/api/users/stats', {
+          const userStatsResponse = await fetch(`${API_BASE_URL}/users/stats`, {
             headers: {
               Authorization: `Bearer ${token}`
             }
@@ -303,7 +454,7 @@ const AdminHome = () => {
           return;
         }
         
-        const response = await fetch(`http://localhost:3000/api/hotels/${hotelId}/offline`, {
+        const response = await fetch(`${API_BASE_URL}/hotels/${hotelId}/offline`, {
           method: 'PUT',
           headers: {
             Authorization: `Bearer ${token}`
@@ -313,70 +464,116 @@ const AdminHome = () => {
         const data = await response.json();
         if (data.success) {
           // 重新获取酒店列表
-          const fetchAdminData = async () => {
-            setLoading(true);
-            try {
-              const token = localStorage.getItem('token');
-              if (!token) {
-                console.error('No token found');
-                return;
-              }
-              
-              // 获取酒店统计数据
-              const statsResponse = await fetch('http://localhost:3000/api/hotels/stats', {
-                headers: {
-                  Authorization: `Bearer ${token}`
-                }
-              });
-              const statsData = await statsResponse.json();
-              
-              // 获取用户统计数据
-              const userStatsResponse = await fetch('http://localhost:3000/api/users/stats', {
-                headers: {
-                  Authorization: `Bearer ${token}`
-                }
-              });
-              const userStatsData = await userStatsResponse.json();
-              
-              // 获取所有酒店列表
-              const hotelsResponse = await fetch('http://localhost:3000/api/hotels/', {
-                headers: {
-                  Authorization: `Bearer ${token}`
-                }
-              });
-              const hotelsData = await hotelsResponse.json();
-              
-              // 处理酒店数据，匹配表格期望的格式
-              const formattedHotels = hotelsData.hotels.map(hotel => ({
-                id: hotel.id,
-                name: hotel.name.zh,
-                location: hotel.address,
-                starRating: hotel.starLevel,
-                status: hotel.status
-              }));
-              
-              // 更新状态
-              setHotels(formattedHotels);
-              setStats({
-                totalUsers: userStatsData.success ? userStatsData.stats.customerCount : 0, // 显示客户账户数量
-                totalHotels: statsData.success ? statsData.stats.totalHotels : 0,
-                pendingReviews: statsData.success ? statsData.stats.pendingHotels : 0,
-                activeBookings: 0 // 暂时设为0，实际应该从订单API获取
-              });
-            } catch (error) {
-              console.error('Failed to fetch admin data:', error);
-            } finally {
-              setLoading(false);
-            }
-          };
-          
-          fetchAdminData();
+          await fetchAdminData();
         } else {
           console.error('Failed to offline hotel:', data.message);
         }
       } catch (error) {
         console.error('Error offline hotel:', error);
       }
+    }
+  };
+
+  // 设置酒店为Banner
+  const handleSetBanner = async (hotelId) => {
+    try {
+      console.log('=== 设置酒店为Banner ===');
+      console.log('酒店ID:', hotelId);
+      
+      const token = localStorage.getItem('token');
+      console.log('Token:', token ? '存在' : '不存在');
+      if (!token) {
+        console.error('No token found');
+        message.error('请先登录');
+        return;
+      }
+      
+      const apiUrl = `${API_BASE_URL}/hotels/${hotelId}/banner`;
+      console.log('API URL:', apiUrl);
+      
+      const response = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        }
+      });
+      
+      console.log('响应状态:', response.status);
+      console.log('响应状态文本:', response.statusText);
+      
+      const data = await response.json();
+      console.log('响应数据:', data);
+      
+      if (data.success) {
+        message.success('设置Banner成功');
+        await fetchAdminData();
+      } else {
+        message.error('设置失败: ' + data.message);
+      }
+    } catch (error) {
+      console.error('Error setting banner:', error);
+      message.error('设置失败，请重试: ' + error.message);
+    }
+  };
+
+  // 取消酒店的Banner状态
+  const handleCancelBanner = async (hotelId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.error('No token found');
+        return;
+      }
+      
+      const response = await fetch(`${API_BASE_URL}/hotels/${hotelId}/banner`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        message.success('取消Banner成功');
+        await fetchAdminData();
+      } else {
+        message.error('取消失败: ' + data.message);
+      }
+    } catch (error) {
+      console.error('Error canceling banner:', error);
+      message.error('取消失败，请重试');
+    }
+  };
+
+  // 更新Banner顺序
+  const handleUpdateBannerOrder = async (hotelId, newOrder) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.error('No token found');
+        return;
+      }
+      
+      const response = await fetch(`${API_BASE_URL}/hotels/banner/order`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ hotelId, order: newOrder })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        message.success('更新顺序成功');
+        await fetchAdminData();
+      } else {
+        message.error('更新失败: ' + data.message);
+      }
+    } catch (error) {
+      console.error('Error updating banner order:', error);
+      message.error('更新失败，请重试');
     }
   };
 
@@ -405,6 +602,23 @@ const AdminHome = () => {
       render: (status) => getStatusTag(status),
     },
     {
+      title: 'Banner状态',
+      dataIndex: 'banner',
+      key: 'banner',
+      render: (banner, record) => (
+        <div>
+          {banner ? (
+            <div>
+              <Tag color="blue">Banner</Tag>
+              <Text style={{ marginLeft: 8 }}>顺序: {record.bannerOrder || 0}</Text>
+            </div>
+          ) : (
+            <Tag color="default">普通</Tag>
+          )}
+        </div>
+      ),
+    },
+    {
       title: '操作',
       key: 'action',
       render: (_, record) => (
@@ -412,9 +626,14 @@ const AdminHome = () => {
           <Button type="primary" size="small" icon={<EditOutlined />} onClick={() => handleEditHotel(record.id)}>
             编辑
           </Button>
-          <Button danger size="small" icon={<DeleteOutlined />} onClick={() => handleOfflineHotel(record.id)}>
+          <Button danger size="small" icon={<DeleteOutlined />} onClick={() => handleDeleteHotel(record.id)}>
             删除
           </Button>
+          {(record.status === 'approved' || record.status === 'pending') && (
+            <Button size="small" icon={<DownCircleOutlined />} onClick={() => handleOpenOfflineModal(record.id)}>
+              下线
+            </Button>
+          )}
           {record.status === 'pending' && (
             <>
               <Button size="small" icon={<CheckCircleOutlined />} onClick={() => handleReviewHotel(record.id, 'approved')}>
@@ -423,6 +642,27 @@ const AdminHome = () => {
               <Button size="small" icon={<CloseCircleOutlined />} onClick={() => handleReviewHotel(record.id, 'rejected')}>
                 拒绝
               </Button>
+            </>
+          )}
+          {record.status === 'approved' && (
+            <>
+              {!record.banner ? (
+                <Button type="dashed" size="small" onClick={() => handleSetBanner(record.id)}>
+                  设置为Banner
+                </Button>
+              ) : (
+                <>
+                  <Button type="dashed" danger size="small" onClick={() => handleCancelBanner(record.id)}>
+                    取消Banner
+                  </Button>
+                  <Button size="small" onClick={() => handleUpdateBannerOrder(record.id, (record.bannerOrder || 0) - 1)}>
+                    ↑
+                  </Button>
+                  <Button size="small" onClick={() => handleUpdateBannerOrder(record.id, (record.bannerOrder || 0) + 1)}>
+                    ↓
+                  </Button>
+                </>
+              )}
             </>
           )}
         </Space>
@@ -469,13 +709,26 @@ const AdminHome = () => {
   ];
 
   return (
-    <div style={{ padding: '20px', maxHeight: '100vh', overflowY: 'auto' }}>
-      <Title level={2}>管理员控制台</Title>
+    <div className="admin-container animate-fade-in">
+      {/* 隐藏的 Form 组件，用于连接 useForm 实例 */}
+      <div style={{ display: 'none' }}>
+        <Form form={rejectForm} />
+        <Form form={offlineForm} />
+      </div>
+      <Row justify="space-between" align="middle" className="admin-header">
+        <Title level={2} className="admin-title">管理员控制台</Title>
+        <Space size="middle">
+          <Text className="admin-greeting">你好，{user?.username}</Text>
+          <Button danger icon={<LogoutOutlined />} onClick={handleLogout} className="admin-logout-btn">
+            登出
+          </Button>
+        </Space>
+      </Row>
 
       {/* 统计卡片 */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} className="admin-stats">
         <Col span={24} sm={12} md={6}>
-          <Card>
+          <Card className="stat-card animate-slide-up">
             <Statistic
               title="总用户数"
               value={stats.totalUsers}
@@ -485,7 +738,7 @@ const AdminHome = () => {
           </Card>
         </Col>
         <Col span={24} sm={12} md={6}>
-          <Card>
+          <Card className="stat-card animate-slide-up" style={{ animationDelay: '0.1s' }}>
             <Statistic
               title="总酒店数"
               value={stats.totalHotels}
@@ -495,57 +748,41 @@ const AdminHome = () => {
           </Card>
         </Col>
         <Col span={24} sm={12} md={6}>
-          <Card>
+          <Card className="stat-card animate-slide-up" style={{ animationDelay: '0.2s' }}>
             <Statistic
               title="待审核酒店"
               value={stats.pendingReviews}
               prefix={<CheckCircleOutlined />}
               suffix="家"
-              styles={{ content: { color: '#faad14' } }}
+              style={{ color: '#faad14' }}
             />
           </Card>
         </Col>
-        <Col span={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="活跃订单"
-              value={stats.activeBookings}
-              prefix={<HomeOutlined />}
-              suffix="个"
-              styles={{ content: { color: '#52c41a' } }}
-            />
-          </Card>
-        </Col>
+
       </Row>
 
       {/* 快捷操作 */}
-      <Card title="快捷操作" style={{ marginBottom: 24 }}>
+      <Card title="快捷操作" className="admin-card animate-fade-in">
         <Row gutter={[16, 16]}>
           <Col span={24} sm={12} md={8} lg={6}>
-            <Button type="primary" icon={<PlusOutlined />} block>
+            <Button type="primary" icon={<PlusOutlined />} block onClick={() => navigate('/merchant/create')} className="action-btn">
               创建新酒店
             </Button>
           </Col>
           <Col span={24} sm={12} md={8} lg={6}>
-            <Button type="default" icon={<CheckCircleOutlined />} block>
+            <Button type="default" icon={<CheckCircleOutlined />} block onClick={() => {
+              // 设置只显示待审核的酒店
+              setShowPendingOnly(true);
+            }} className="action-btn">
               审核酒店申请
             </Button>
           </Col>
-          <Col span={24} sm={12} md={8} lg={6}>
-            <Button type="default" icon={<UserOutlined />} block onClick={fetchCustomers}>
-              管理用户
-            </Button>
-          </Col>
-          <Col span={24} sm={12} md={8} lg={6}>
-            <Button type="default" icon={<HomeOutlined />} block>
-              管理酒店
-            </Button>
-          </Col>
+
         </Row>
       </Card>
 
       {/* 酒店搜索 */}
-      <Card title="酒店搜索" style={{ marginBottom: 24 }}>
+      <Card title="酒店搜索" className="admin-card animate-fade-in">
         <Row gutter={[16, 16]} align="middle">
           <Col span={24} sm={20} md={18} lg={20}>
             <input
@@ -553,17 +790,11 @@ const AdminHome = () => {
               placeholder="输入酒店名称搜索"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '4px',
-                border: '1px solid #d9d9d9',
-                fontSize: '14px'
-              }}
+              className="admin-search-input"
             />
           </Col>
           <Col span={24} sm={4} md={6} lg={4}>
-            <Button type="primary" icon={<SearchOutlined />} block onClick={handleSearchHotel}>
+            <Button type="primary" icon={<SearchOutlined />} block onClick={handleSearchHotel} className="search-btn">
               搜索
             </Button>
           </Col>
@@ -571,24 +802,113 @@ const AdminHome = () => {
       </Card>
 
       {/* 酒店列表 */}
-      <Card title="酒店列表" style={{ marginBottom: 24 }}>
+      <Card 
+        title={showPendingOnly ? (
+          <div className="admin-card-title">
+            待审核酒店列表
+            <Button type="default" size="small" onClick={() => setShowPendingOnly(false)} className="back-btn">
+              返回酒店列表
+            </Button>
+          </div>
+        ) : "酒店列表"} 
+        className="admin-card animate-fade-in"
+      >
         <Table
-          dataSource={hotels}
+          dataSource={showPendingOnly ? hotels.filter(hotel => hotel.status === 'pending') : hotels}
           columns={hotelColumns}
           rowKey="id"
+          className="admin-table"
         />
       </Card>
 
       {/* 客户列表 */}
       {showCustomers && (
-        <Card title="客户管理" style={{ marginBottom: 24 }}>
+        <Card title="客户管理" className="admin-card animate-fade-in">
           <Table
             dataSource={customers}
             columns={customerColumns}
             rowKey="id"
+            className="admin-table"
           />
         </Card>
       )}
+
+      {/* 拒绝理由输入弹窗 */}
+      <Modal
+        title="拒绝酒店申请"
+        open={rejectModalVisible}
+        onCancel={() => setRejectModalVisible(false)}
+        footer={null}
+        className="admin-modal"
+      >
+        <Form
+          form={rejectForm}
+          layout="vertical"
+          onFinish={handleRejectSubmit}
+        >
+          <Form.Item
+            name="reason"
+            label="拒绝理由"
+            rules={[{ required: true, message: '请输入拒绝理由' }]}
+          >
+            <TextArea rows={4} placeholder="请输入拒绝理由，以便商家了解并改进" className="modal-textarea" />
+          </Form.Item>
+          <Form.Item>
+            <Space style={{ width: '100%', justifyContent: 'space-between' }} orientation="horizontal">
+              <Button onClick={() => setRejectModalVisible(false)} className="modal-btn">
+                取消
+              </Button>
+              <Button type="primary" htmlType="submit" className="modal-btn primary">
+                确认拒绝
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 酒店下线弹窗 */}
+      <Modal
+        title="酒店下线设置"
+        open={offlineModalVisible}
+        onCancel={() => setOfflineModalVisible(false)}
+        footer={null}
+        className="admin-modal"
+      >
+        <Form
+          form={offlineForm}
+          layout="vertical"
+          onFinish={handleOfflineSubmit}
+        >
+          <Form.Item
+            name="offlineDate"
+            label="下线日期"
+            rules={[{ required: true, message: '请选择下线日期' }]}
+          >
+            <DatePicker
+              style={{ width: '100%' }}
+              disabledDate={(current) => current && current < dayjs().startOf('day')}
+              placeholder="请选择下线日期"
+              className="modal-datepicker"
+            />
+          </Form.Item>
+          <Form.Item>
+            <Space style={{ width: '100%', justifyContent: 'space-between' }} orientation="horizontal">
+              <Button onClick={() => setOfflineModalVisible(false)} className="modal-btn">
+                取消
+              </Button>
+              <Button type="primary" htmlType="submit" className="modal-btn primary">
+                确认下线
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+        <div className="modal-tip">
+          <Text strong>温馨提示：</Text>
+          <Text>
+            酒店将在选定日期当天开始下线，下线后将无法被客户搜索和预订，但酒店数据不会被删除。
+          </Text>
+        </div>
+      </Modal>
     </div>
   );
 };

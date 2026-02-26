@@ -4,10 +4,13 @@ const { RoomType } = require('../models');
 // 创建房型
 const createRoomType = async (req, res) => {
   try {
-    const { hotelId, name, price, originalPrice, description, facilities } = req.body;
+    const { hotelId, name, price, originalPrice, description, facilities, roomCount } = req.body;
+    
+    console.log('收到的创建房型请求数据:', req.body);
     
     // 验证必填字段
     if (!hotelId || !name || !price || !originalPrice) {
+      console.log('缺少必填字段:', { hotelId, name, price, originalPrice });
       return res.status(400).json({ message: 'Missing required fields' });
     }
     
@@ -17,11 +20,15 @@ const createRoomType = async (req, res) => {
       price,
       originalPrice,
       description: description || '',
-      facilities: facilities || []
+      facilities: facilities || [],
+      roomCount: roomCount || 1
     });
+    
+    console.log('创建的房型:', roomType);
     
     res.status(201).json({ success: true, roomType });
   } catch (error) {
+    console.error('创建房型失败:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
@@ -30,7 +37,7 @@ const createRoomType = async (req, res) => {
 const updateRoomType = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, price, originalPrice, description, facilities } = req.body;
+    const { name, price, originalPrice, description, facilities, roomCount } = req.body;
     
     const roomType = await RoomType.findByPk(id);
     if (!roomType) {
@@ -43,6 +50,7 @@ const updateRoomType = async (req, res) => {
     if (originalPrice) roomType.originalPrice = originalPrice;
     if (description !== undefined) roomType.description = description;
     if (facilities !== undefined) roomType.facilities = facilities;
+    if (roomCount !== undefined) roomType.roomCount = roomCount;
     
     await roomType.save();
     
@@ -75,10 +83,15 @@ const getHotelRoomTypes = async (req, res) => {
   try {
     const { hotelId } = req.params;
     
+    console.log('收到的获取房型列表请求，酒店ID:', hotelId);
+    
     const roomTypes = await RoomType.findAll({ where: { hotelId } });
     
-    res.status(200).json({ success: true, roomTypes });
+    console.log('获取到的房型列表:', roomTypes);
+    
+    res.status(200).json(roomTypes);
   } catch (error) {
+    console.error('获取房型列表失败:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };

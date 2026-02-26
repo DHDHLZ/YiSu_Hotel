@@ -76,24 +76,43 @@ const login = async (req, res) => {
     // 查找用户（支持邮箱登录）
     console.log('Finding user with email:', email);
     const user = await User.findOne({ 
-      where: { email },
-      raw: true // 获取原始对象，而不是Sequelize实例
+      where: { email }
     });
     console.log('Found user:', user);
+    
+    // 检查账号是否存在
     if (!user) {
       console.log('User not found');
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({ message: '账号不存在' });
+    }
+    
+    // 检查账号是否被锁定
+    if (user.isLocked()) {
+      console.log('User is locked');
+      return res.status(423).json({ message: '账号已被锁定，请1分钟后再试' });
     }
     
     // 验证密码
     console.log('Validating password');
-    const bcrypt = require('bcrypt');
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await user.matchPassword(password);
     console.log('Password match:', isMatch);
+    
     if (!isMatch) {
       console.log('Password mismatch');
-      return res.status(401).json({ message: 'Invalid email or password' });
+      
+      // 增加登录尝试次数
+      await user.incrementLoginAttempts();
+      
+      // 检查是否被锁定
+      if (user.isLocked()) {
+        return res.status(423).json({ message: '密码错误，账号已被锁定，请1分钟后再试' });
+      }
+      
+      return res.status(401).json({ message: '密码错误' });
     }
+
+    // 登录成功，重置登录尝试次数
+    await user.resetLoginAttempts();
 
     // 生成令牌
     const token = generateToken(user);

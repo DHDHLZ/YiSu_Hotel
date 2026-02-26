@@ -24,7 +24,7 @@ const auth = async (req, res, next) => {
     console.log('解码后的Token:', decoded);
     
     const user = await User.findByPk(decoded._id);
-    console.log('找到的用户:', user ? user.toJSON() : '用户不存在');
+    console.log('找到的用户:', user ? { id: user.id, email: user.email, role: user.role } : '用户不存在');
 
     if (!user) {
       console.log('认证失败: 用户不存在');
@@ -33,7 +33,7 @@ const auth = async (req, res, next) => {
 
     req.token = token;
     req.user = user;
-    console.log('认证成功:', user.username);
+    console.log('认证成功:', user.email);
     next();
   } catch (error) {
     console.log('认证错误:', error.message);
@@ -54,8 +54,8 @@ const adminAuth = (req, res, next) => {
 };
 
 const merchantAuth = (req, res, next) => {
-  if (req.user.role !== 'merchant') {
-    return res.status(403).json({ message: 'Access denied. Merchant required.' });
+  if (req.user.role !== 'merchant' && req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Access denied. Merchant or Admin required.' });
   }
   next();
 };

@@ -21,8 +21,9 @@ export const login = async (email, password) => {
     
     return response.data;
   } catch (error) {
-    console.error('Login API error:', error);
-    throw new Error(error.response?.data?.message || '登录失败');
+    // 只获取错误信息，不输出控制台错误
+    const errorMessage = error.response?.data?.message || '登录失败';
+    throw new Error(errorMessage);
   }
 };
 
@@ -34,6 +35,10 @@ export const register = async (username, password, role, email) => {
       password,
       role,
       email
+    }, {
+      headers: {
+        'Content-Type': 'application/json'
+      }
     });
     
     // 保存token到localStorage
@@ -44,8 +49,9 @@ export const register = async (username, password, role, email) => {
     
     return response.data;
   } catch (error) {
-    console.error('Register API error:', error);
-    throw new Error(error.response?.data?.message || '注册失败');
+    // 只获取错误信息，不输出控制台错误
+    const errorMessage = error.response?.data?.message || '注册失败';
+    throw new Error(errorMessage);
   }
 };
 
@@ -65,8 +71,17 @@ export const getCurrentUser = async () => {
     
     return response.data.user;
   } catch (error) {
-    console.error('Get current user API error:', error);
-    throw new Error(error.response?.data?.message || '获取用户信息失败');
+    // 只有当错误不是"未登录"时才处理
+    if (error.message !== '未登录') {
+      // 处理401错误，清除无效token
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        throw new Error('登录已过期，请重新登录');
+      }
+      throw new Error(error.response?.data?.message || '获取用户信息失败');
+    }
+    throw error;
   }
 };
 

@@ -4,23 +4,83 @@ import API_BASE_URL from '../config/api';
 // 搜索酒店
 export const searchHotels = async (params) => {
   try {
-    const response = await axios.get(`${API_BASE_URL}/hotels/search`, {
-      params
-    });
-    return response.data.hotels;
+    // 处理标签参数，确保多个标签正确传递
+    const config = {
+      timeout: 10000 // 添加10秒超时
+    };
+    
+    // 如果有标签参数，特殊处理
+    if (params.tags && params.tags.length > 0) {
+      // 构建查询字符串
+      const queryParams = new URLSearchParams();
+      
+      // 添加其他参数
+      Object.entries(params).forEach(([key, value]) => {
+        if (key !== 'tags') {
+          queryParams.append(key, value);
+        }
+      });
+      
+      // 添加标签参数
+      params.tags.forEach(tag => {
+        queryParams.append('tags', tag);
+      });
+      
+      // 发送请求
+      const response = await axios.get(`${API_BASE_URL}/hotels/search?${queryParams.toString()}`, config);
+      
+      // 检查响应结构，确保返回的是数组
+      if (response.data && response.data.hotels) {
+        return response.data.hotels;
+      } else if (Array.isArray(response.data)) {
+        return response.data;
+      } else {
+        return [];
+      }
+    } else {
+      // 没有标签参数，正常发送请求
+      const response = await axios.get(`${API_BASE_URL}/hotels/search`, {
+        params,
+        ...config
+      });
+      
+      // 检查响应结构，确保返回的是数组
+      if (response.data && response.data.hotels) {
+        return response.data.hotels;
+      } else if (Array.isArray(response.data)) {
+        return response.data;
+      } else {
+        return [];
+      }
+    }
   } catch (error) {
     console.error('Search hotels API error:', error);
-    throw new Error(error.response?.data?.message || '搜索酒店失败');
+    // 错误时返回空数组，而不是抛出错误
+    return [];
   }
 };
 
 // 获取酒店详情
-export const getHotelDetail = async (id) => {
+export const getHotelDetail = async (id, token = null) => {
   try {
-    const response = await axios.get(`${API_BASE_URL}/hotels/detail/${id}`);
+    console.log('=== 获取酒店详情 ===');
+    console.log('酒店ID:', id);
+    console.log('Token:', token ? '存在' : '不存在');
+    
+    const config = {};
+    if (token) {
+      config.headers = {
+        Authorization: `Bearer ${token}`
+      };
+      console.log('设置认证头:', config.headers);
+    }
+    
+    const response = await axios.get(`${API_BASE_URL}/hotels/detail/${id}`, config);
+    console.log('API响应:', response.data);
     return response.data;
   } catch (error) {
     console.error('Get hotel detail API error:', error);
+    console.error('API错误详情:', error.response?.data);
     throw new Error(error.response?.data?.message || '获取酒店详情失败');
   }
 };
@@ -28,18 +88,13 @@ export const getHotelDetail = async (id) => {
 // 获取商户的酒店列表
 export const getMerchantHotels = async (token) => {
   try {
-    console.log('API_BASE_URL:', API_BASE_URL);
-    console.log('Token:', token);
     const response = await axios.get(`${API_BASE_URL}/hotels/merchant`, {
       headers: {
         Authorization: `Bearer ${token}`
       }
     });
-    console.log('Response data:', response.data);
     return response.data.hotels;
   } catch (error) {
-    console.error('Get merchant hotels API error:', error);
-    console.error('Error response:', error.response);
     throw new Error(error.response?.data?.message || '获取酒店列表失败');
   }
 };

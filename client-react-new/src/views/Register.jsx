@@ -8,20 +8,26 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
 
+  const [role, setRole] = useState('customer');
+
   const onFinish = async (values) => {
     setLoading(true);
     try {
-      const { username, password, role, email } = values;
+      const { username, password, role, email, platformKey } = values;
+      
+      // 验证管理员平台密钥
+      if (role === 'admin' && platformKey !== 'password') {
+        message.error('平台密钥错误');
+        return;
+      }
       
       const result = await register(username, password, role, email);
       
       message.success('注册成功');
-      console.log('Register result:', result);
       
       // 注册成功后跳转到登录页
       navigate('/login');
     } catch (error) {
-      console.error('Register error:', error);
       message.error(error.message || '注册失败，请重试');
     } finally {
       setLoading(false);
@@ -33,17 +39,17 @@ const Register = () => {
   };
 
   return (
-    <div className="register-container">
-      <div className="register-form-wrapper">
-        <div className="register-header">
-          <h1>易宿酒店预订平台</h1>
-          <p>欢迎注册</p>
+    <div className="auth-container">
+      <div className="auth-form-wrapper animate-fade-in">
+        <div className="auth-header">
+          <h1 className="auth-title">易宿酒店预订平台</h1>
+          <p className="auth-subtitle">欢迎注册</p>
         </div>
         
         <Form
           form={form}
           name="register"
-          className="register-form"
+          className="auth-form"
           onFinish={onFinish}
         >
           <Form.Item
@@ -57,6 +63,7 @@ const Register = () => {
               placeholder="请输入用户名"
               prefix={<span className="icon">👤</span>}
               size="large"
+              className="auth-input"
             />
           </Form.Item>
           
@@ -71,6 +78,7 @@ const Register = () => {
               placeholder="请输入邮箱"
               prefix={<span className="icon">✉️</span>}
               size="large"
+              className="auth-input"
             />
           </Form.Item>
           
@@ -85,6 +93,7 @@ const Register = () => {
               placeholder="请输入密码"
               prefix={<span className="icon">🔒</span>}
               size="large"
+              className="auth-input"
             />
           </Form.Item>
           
@@ -95,6 +104,8 @@ const Register = () => {
             <Select
               placeholder="请选择角色"
               size="large"
+              onChange={setRole}
+              className="auth-input"
             >
               <Select.Option value="customer">客户</Select.Option>
               <Select.Option value="merchant">商家</Select.Option>
@@ -102,130 +113,41 @@ const Register = () => {
             </Select>
           </Form.Item>
           
+          {role === 'admin' && (
+            <Form.Item
+              name="platformKey"
+              rules={[
+                { required: true, message: '请输入平台密钥' }
+              ]}
+            >
+              <Input.Password
+                placeholder="请输入平台密钥"
+                prefix={<span className="icon">🔑</span>}
+                size="large"
+                className="auth-input"
+              />
+            </Form.Item>
+          )}
+          
           <Form.Item>
             <Button
               type="primary"
               htmlType="submit"
-              className="register-btn"
+              className="auth-btn"
               loading={loading}
             >
               立即注册
             </Button>
           </Form.Item>
           
-          <Form.Item className="login-link">
+          <Form.Item className="auth-link">
             <span>已有账号？</span>
-            <Button type="link" onClick={goToLogin}>
+            <Button type="link" onClick={goToLogin} className="auth-link-btn">
               立即登录
             </Button>
           </Form.Item>
         </Form>
       </div>
-      
-      <style jsx>{`
-        .register-container {
-          min-height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          padding: 20px;
-        }
-        
-        .register-form-wrapper {
-          width: 100%;
-          max-width: 500px;
-          background: white;
-          border-radius: 12px;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-          padding: 40px;
-        }
-        
-        .register-header {
-          text-align: center;
-          margin-bottom: 30px;
-        }
-        
-        .register-header h1 {
-          font-size: 24px;
-          font-weight: 600;
-          color: #333;
-          margin: 0 0 10px 0;
-        }
-        
-        .register-header p {
-          font-size: 14px;
-          color: #666;
-          margin: 0;
-        }
-        
-        .register-form {
-          margin-top: 20px;
-        }
-        
-        .register-form .ant-form-item {
-          margin-bottom: 20px;
-        }
-        
-        .register-form .ant-input,
-        .register-form .ant-select {
-          padding: 12px;
-          border-radius: 8px;
-        }
-        
-        .register-btn {
-          width: 100%;
-          padding: 12px;
-          font-size: 16px;
-          font-weight: 600;
-        }
-        
-        .login-link {
-          text-align: center;
-          margin-top: 20px;
-          font-size: 14px;
-          color: #666;
-        }
-        
-        .login-link span {
-          margin-right: 8px;
-        }
-        
-        .login-link .ant-btn-link {
-          font-size: 14px;
-          font-weight: 500;
-          color: #1890ff;
-        }
-        
-        .login-link .ant-btn-link:hover {
-          color: #096dd9;
-        }
-        
-        .icon {
-          margin-right: 8px;
-        }
-        
-        /* 响应式样式 */
-        @media (max-width: 768px) {
-          .register-form-wrapper {
-            padding: 30px 20px;
-          }
-          
-          .register-header h1 {
-            font-size: 20px;
-          }
-          
-          .register-form .ant-input,
-          .register-form .ant-select {
-            padding: 10px;
-          }
-          
-          .register-btn {
-            padding: 10px;
-            font-size: 15px;
-          }
-        }
-      `}</style>
     </div>
   );
 };
